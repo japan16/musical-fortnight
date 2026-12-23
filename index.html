@@ -1,0 +1,361 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <!-- スマホでも画面サイズに合わせて表示する -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <title>シンプルToDoアプリ</title>
+
+  <style>
+    /* =========================
+       見た目（CSS）
+    ========================= */
+
+    /* ページ全体の設定 */
+    body {
+      font-family: "Yu Gothic", "Meiryo", sans-serif;
+      background-color: #ffffff;
+      color: #333333;
+      margin: 0;
+      padding: 30px 15px;
+    }
+
+    /* アプリ全体の幅と中央寄せ */
+    .container {
+      max-width: 480px;
+      margin: 0 auto;
+    }
+
+    h1 {
+      text-align: center;
+      font-size: 28px;
+      margin-bottom: 25px;
+    }
+
+    /* 入力欄と追加ボタンを横並びにする */
+    .input-area {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+
+    /* 入力欄 */
+    #todoInput {
+      flex: 1;
+      min-width: 0;
+      padding: 12px;
+      font-size: 16px;
+      border: 1px solid #999999;
+      border-radius: 5px;
+    }
+
+    /* ボタンの共通設定 */
+    button {
+      background-color: #eeeeee;
+      color: #333333;
+      border: 1px solid #999999;
+      border-radius: 5px;
+      padding: 10px 16px;
+      font-size: 15px;
+      cursor: pointer;
+    }
+
+    /* マウスを乗せたとき */
+    button:hover {
+      background-color: #dddddd;
+    }
+
+    /* キーボード操作時のフォーカス */
+    button:focus-visible,
+    input:focus-visible {
+      outline: 3px solid #2563eb;
+      outline-offset: 3px;
+    }
+
+    /* やることの一覧 */
+    #todoList {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+    }
+
+    /* やること1行分 */
+    .todo-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 5px;
+      border-bottom: 1px solid #dddddd;
+    }
+
+    /* チェックボックス */
+    .todo-item input[type="checkbox"] {
+      width: 22px;
+      height: 22px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    /* やることの文字 */
+    .todo-text {
+      flex: 1;
+      overflow-wrap: anywhere;
+      font-size: 16px;
+    }
+
+    /* 完了したとき */
+    .completed {
+      text-decoration: line-through;
+      color: #777777;
+    }
+
+    /* 削除ボタン */
+    .delete-button {
+      flex-shrink: 0;
+    }
+
+    /* やることがないとき */
+    #emptyMessage {
+      text-align: center;
+      color: #555555;
+      padding: 25px 10px;
+      line-height: 1.7;
+    }
+
+    /* 残りの件数 */
+    #count {
+      margin-top: 18px;
+      text-align: right;
+      color: #444444;
+      font-size: 14px;
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- =========================
+       画面の部品（HTML）
+  ========================= -->
+
+  <div class="container">
+
+    <h1>ToDoアプリ</h1>
+
+    <!-- 入力欄と追加ボタン -->
+    <div class="input-area">
+
+      <input
+        type="text"
+        id="todoInput"
+        placeholder="やることを入力"
+        aria-label="やることを入力"
+      >
+
+      <button id="addButton" type="button">
+        追加
+      </button>
+
+    </div>
+
+    <!-- やることの一覧 -->
+    <ul id="todoList"></ul>
+
+    <!-- 一覧が空のときに表示する文章 -->
+    <p id="emptyMessage">
+      まだやることがありません。<br>
+      上の欄に入力して追加しましょう。
+    </p>
+
+    <!-- 残りの件数 -->
+    <p id="count"></p>
+
+  </div>
+
+  <script>
+    /* =========================
+       動き（JavaScript）
+    ========================= */
+
+    // HTMLの部品を取得する
+    const todoInput = document.getElementById("todoInput");
+    const addButton = document.getElementById("addButton");
+    const todoList = document.getElementById("todoList");
+    const emptyMessage = document.getElementById("emptyMessage");
+    const count = document.getElementById("count");
+
+    // やることを保存する配列
+    let todos = [];
+
+    // localStorageからデータを読み込む
+    function loadTodos() {
+      try {
+        const savedTodos = localStorage.getItem("myTodos");
+
+        if (savedTodos !== null) {
+          const data = JSON.parse(savedTodos);
+
+          // 保存データの形式を確認する
+          if (Array.isArray(data)) {
+            todos = data.filter(todo =>
+              todo &&
+              typeof todo.text === "string" &&
+              typeof todo.completed === "boolean"
+            );
+          }
+        }
+      } catch (error) {
+        // 読み込みに失敗してもアプリを動かす
+        todos = [];
+      }
+    }
+
+    // localStorageにデータを保存する
+    function saveTodos() {
+      try {
+        localStorage.setItem("myTodos", JSON.stringify(todos));
+      } catch (error) {
+        // 保存に失敗してもアプリを止めない
+        console.log("保存できませんでした。");
+      }
+    }
+
+    // 画面を更新する
+    function renderTodos() {
+
+      // 一覧をいったん空にする
+      todoList.textContent = "";
+
+      // やることがない場合
+      if (todos.length === 0) {
+        emptyMessage.style.display = "block";
+        count.textContent = "";
+        return;
+      }
+
+      // やることがある場合
+      emptyMessage.style.display = "none";
+
+      // 未完了の数を数える
+      const remaining = todos.filter(
+        todo => !todo.completed
+      ).length;
+
+      // やることを1つずつ表示する
+      todos.forEach((todo, index) => {
+
+        // 1行分の部品を作る
+        const li = document.createElement("li");
+        li.className = "todo-item";
+
+        // チェックボックスを作る
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.checked = todo.completed;
+        checkbox.setAttribute(
+          "aria-label",
+          todo.text + "を完了にする"
+        );
+
+        // チェックしたときの動き
+        checkbox.addEventListener("change", function() {
+          todos[index].completed = checkbox.checked;
+          saveTodos();
+          renderTodos();
+        });
+
+        // やることの文字を作る
+        const span = document.createElement("span");
+        span.className = "todo-text";
+
+        // textContentを使って安全に文字を表示する
+        span.textContent = todo.text;
+
+        // 完了していたら取り消し線をつける
+        if (todo.completed) {
+          span.classList.add("completed");
+        }
+
+        // 削除ボタンを作る
+        const deleteButton = document.createElement("button");
+        deleteButton.textContent = "削除";
+        deleteButton.className = "delete-button";
+        deleteButton.setAttribute(
+          "aria-label",
+          todo.text + "を削除"
+        );
+
+        // 削除ボタンを押したとき
+        deleteButton.addEventListener("click", function() {
+          todos.splice(index, 1);
+          saveTodos();
+          renderTodos();
+        });
+
+        // 部品を順番に追加する
+        li.appendChild(checkbox);
+        li.appendChild(span);
+        li.appendChild(deleteButton);
+
+        todoList.appendChild(li);
+      });
+
+      // 残りの件数と全体の件数を表示する
+      count.textContent =
+        "残り " + remaining + " 件（全部で " +
+        todos.length + " 件）";
+    }
+
+    // やることを追加する
+    function addTodo() {
+
+      // 入力された文字の前後の空白を取り除く
+      const text = todoInput.value.trim();
+
+      // 空欄なら追加しない
+      if (text === "") {
+        return;
+      }
+
+      // 配列に新しいやることを追加する
+      todos.push({
+        text: text,
+        completed: false
+      });
+
+      // 保存する
+      saveTodos();
+
+      // 画面を更新する
+      renderTodos();
+
+      // 入力欄を空にする
+      todoInput.value = "";
+
+      // 入力欄にカーソルを戻す
+      todoInput.focus();
+    }
+
+    // 追加ボタンを押したとき
+    addButton.addEventListener("click", addTodo);
+
+    // Enterキーを押したとき
+    todoInput.addEventListener("keydown", function(event) {
+      if (event.key === "Enter") {
+        addTodo();
+      }
+    });
+
+    // 最初に保存データを読み込んで表示する
+    loadTodos();
+    renderTodos();
+
+    // 最初は入力欄にカーソルを合わせる
+    todoInput.focus();
+
+  </script>
+
+</body>
+</html>
